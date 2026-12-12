@@ -14,7 +14,7 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/purchase-requests")
-public class        PurchaseRequestController {
+public class PurchaseRequestController {
 
     private final PurchaseRequestRegistrationService registrationService;
 
@@ -32,11 +32,8 @@ public class        PurchaseRequestController {
             @ApiResponse(responseCode = "409", description = "Duplicate Business Key")
     })
     public ResponseEntity<PurchaseRequestResponseDto> create(
-            @Valid @RequestBody PurchaseRequestCreateDto dto,
-            @RequestHeader(value = "X-Correlation-Id", required = false)
-            String correlationId
+            @Valid @RequestBody PurchaseRequestCreateDto dto
     ) {
-
         var created = registrationService.register(
                 dto.businessKey(),
                 dto.title()
@@ -55,9 +52,7 @@ public class        PurchaseRequestController {
                 .buildAndExpand(created.id())
                 .toUri();
 
-        return ResponseEntity.created(location)
-                .header("X-Correlation-Id", getCorrelationId(correlationId))
-                .body(response);
+        return ResponseEntity.created(location).body(response);
     }
 
     @GetMapping("/{id}")
@@ -67,11 +62,8 @@ public class        PurchaseRequestController {
             @ApiResponse(responseCode = "404", description = "Not Found")
     })
     public ResponseEntity<PurchaseRequestResponseDto> getById(
-            @PathVariable String id,
-            @RequestHeader(value = "X-Correlation-Id", required = false)
-            String correlationId
+            @PathVariable String id
     ) {
-
         UUID uuid;
 
         try {
@@ -89,9 +81,7 @@ public class        PurchaseRequestController {
                 item.title()
         );
 
-        return ResponseEntity.ok()
-                .header("X-Correlation-Id", getCorrelationId(correlationId))
-                .body(response);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{id}/approve")
@@ -100,14 +90,13 @@ public class        PurchaseRequestController {
             @ApiResponse(responseCode = "200", description = "Approved"),
             @ApiResponse(responseCode = "401", description = "Unauthorized"),
             @ApiResponse(responseCode = "403", description = "Forbidden"),
-            @ApiResponse(responseCode = "404", description = "Not Found")
+            @ApiResponse(responseCode = "404", description = "Not Found"),
+            @ApiResponse(responseCode = "422", description = "Downstream rejected the request"),
+            @ApiResponse(responseCode = "503", description = "Downstream unavailable")
     })
     public ResponseEntity<PurchaseRequestResponseDto> approve(
-            @PathVariable UUID id,
-            @RequestHeader(value = "X-Correlation-Id", required = false)
-            String correlationId
+            @PathVariable UUID id
     ) {
-
         var approved = registrationService.approve(id);
 
         var response = new PurchaseRequestResponseDto(
@@ -117,16 +106,6 @@ public class        PurchaseRequestController {
                 approved.title()
         );
 
-        return ResponseEntity.ok()
-                .header("X-Correlation-Id", getCorrelationId(correlationId))
-                .body(response);
-    }
-
-    private String getCorrelationId(String correlationId) {
-        if (correlationId == null || correlationId.isBlank()) {
-            return UUID.randomUUID().toString();
-        }
-
-        return correlationId;
+        return ResponseEntity.ok(response);
     }
 }

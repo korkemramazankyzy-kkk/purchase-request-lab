@@ -23,6 +23,7 @@ spring:
       fail-on-empty-beans: false
 
 server:
+  port: ${PORT:8080}
   error:
     include-stacktrace: never
     include-message: never
@@ -36,6 +37,10 @@ management:
   endpoint:
     health:
       show-details: never
+
+logging:
+  pattern:
+    level: "%5p correlationId=%X{correlationId:-}"
 
 info:
   app:

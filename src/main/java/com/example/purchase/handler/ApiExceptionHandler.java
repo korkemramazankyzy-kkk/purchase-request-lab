@@ -1,34 +1,26 @@
 
 package com.example.purchase.handler;
 
+import com.example.purchase.domain.DownstreamRejected;
+import com.example.purchase.domain.DownstreamUnavailable;
 import com.example.purchase.domain.DuplicatePurchaseRequest;
 import com.example.purchase.domain.PurchaseRequestNotFoundException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.UUID;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
-
-    private String getCorrelationId(HttpServletRequest request) {
-        String correlationId = request.getHeader("X-Correlation-Id");
-
-        if (correlationId == null || correlationId.isBlank()) {
-            return UUID.randomUUID().toString();
-        }
-
-        return correlationId;
-    }
 
     private ResponseEntity<ErrorResponse> buildResponse(
             HttpStatus status,
@@ -36,11 +28,41 @@ public class ApiExceptionHandler {
             String message,
             HttpServletRequest request
     ) {
-        String correlationId = getCorrelationId(request);
+        String correlationId = MDC.get("correlationId");
+
+        if (correlationId == null || correlationId.isBlank()) {
+            correlationId = "missing";
+        }
 
         return ResponseEntity.status(status)
                 .header("X-Correlation-Id", correlationId)
                 .body(new ErrorResponse(code, message, correlationId));
+    }
+
+    @ExceptionHandler(DownstreamUnavailable.class)
+    public ResponseEntity<ErrorResponse> handleDownstreamUnavailable(
+            DownstreamUnavailable exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "DOWNSTREAM",
+                "downstream unavailable",
+                request
+        );
+    }
+
+    @ExceptionHandler(DownstreamRejected.class)
+    public ResponseEntity<ErrorResponse> handleDownstreamRejected(
+            DownstreamRejected exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "DOWNSTREAM_REJECTED",
+                "downstream rejected the request",
+                request
+        );
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -124,6 +146,19 @@ public class ApiExceptionHandler {
                 HttpStatus.NOT_FOUND,
                 "NOT_FOUND",
                 exception.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResourceFound(
+            NoResourceFoundException exception,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.NOT_FOUND,
+                "NOT_FOUND",
+                "resource not found",
                 request
         );
     }

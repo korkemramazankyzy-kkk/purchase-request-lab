@@ -2,8 +2,10 @@
 package com.example.purchase.security;
 
 import com.example.purchase.handler.ErrorResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.AuthenticationException;
@@ -12,10 +14,11 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.util.UUID;
 
 @Component
 public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public void commence(
@@ -24,7 +27,6 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
             AuthenticationException authException
     ) throws IOException {
         writeError(
-                request,
                 response,
                 HttpStatus.UNAUTHORIZED,
                 "UNAUTHENTICATED",
@@ -39,7 +41,6 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
             org.springframework.security.access.AccessDeniedException accessDeniedException
     ) throws IOException {
         writeError(
-                request,
                 response,
                 HttpStatus.FORBIDDEN,
                 "FORBIDDEN",
@@ -48,20 +49,20 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
     }
 
     private void writeError(
-            HttpServletRequest request,
             HttpServletResponse response,
             HttpStatus status,
             String code,
             String message
     ) throws IOException {
 
-        String correlationId = request.getHeader("X-Correlation-Id");
+        String correlationId = MDC.get("correlationId");
 
         if (correlationId == null || correlationId.isBlank()) {
-            correlationId = UUID.randomUUID().toString();
+            correlationId = "missing";
         }
 
         response.setStatus(status.value());
+        response.setHeader("X-Correlation-Id", correlationId);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
 
@@ -72,8 +73,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
         );
 
         response.getWriter().write(
-                new com.fasterxml.jackson.databind.ObjectMapper()
-                        .writeValueAsString(error)
+                objectMapper.writeValueAsString(error)
         );
     }
 }

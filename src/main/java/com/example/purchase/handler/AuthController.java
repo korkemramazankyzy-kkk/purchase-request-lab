@@ -2,10 +2,10 @@
 package com.example.purchase.handler;
 
 import java.util.List;
-import java.util.Map;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.example.purchase.security.AuthService;
 import com.example.purchase.security.JwtService;
 
 @RestController
@@ -27,13 +28,16 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final AuthService authService;
 
     public AuthController(
             AuthenticationManager authenticationManager,
-            JwtService jwtService
+            JwtService jwtService,
+            AuthService authService
     ) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.authService = authService;
     }
 
     public record LoginRequest(
@@ -41,11 +45,51 @@ public class AuthController {
             @NotBlank String password
     ) {}
 
+    public record RegisterRequest(
+            @NotBlank
+            @Size(min = 3, max = 50)
+            String username,
+
+            @NotBlank
+            @Size(min = 8, max = 72)
+            String password
+    ) {}
+
     public record LoginResponse(
             String accessToken,
             String tokenType,
             long expiresIn
     ) {}
+
+    public record RegisterResponse(
+            String message,
+            String username,
+            String role
+    ) {}
+
+    @PostMapping("/register")
+    public RegisterResponse register(
+            @Valid @RequestBody RegisterRequest request
+    ) {
+        try {
+            var user = authService.register(
+                    request.username(),
+                    request.password()
+            );
+
+            return new RegisterResponse(
+                    "Registration successful",
+                    user.username(),
+                    user.role()
+            );
+
+        } catch (IllegalArgumentException exception) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    exception.getMessage()
+            );
+        }
+    }
 
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {

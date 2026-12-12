@@ -130,18 +130,4 @@ class PurchaseRequestControllerTest {
         mockMvc.perform(get("/api/v1/purchase-requests/not-a-uuid"))
                 .andExpect(status().isBadRequest());
     }
-
-    @Test
-    void correlationIdIsReturnedInResponse() throws Exception {
-        String correlationId = "test-correlation-123";
-
-        when(registrationService.getById(id)).thenReturn(
-                new PurchaseRequest(id, "PR-TEST-105", "DRAFT", "Test request")
-        );
-
-        mockMvc.perform(get("/api/v1/purchase-requests/" + id)
-                        .header("X-Correlation-Id", correlationId))
-                .andExpect(status().isOk())
-                .andExpect(header().string("X-Correlation-Id", correlationId));
-    }
 }

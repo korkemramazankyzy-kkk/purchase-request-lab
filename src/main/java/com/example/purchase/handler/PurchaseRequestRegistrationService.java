@@ -2,6 +2,7 @@
 package com.example.purchase.handler;
 
 import com.example.purchase.PurchaseRequestStatus;
+import com.example.purchase.client.PurchaseOrderGateway;
 import com.example.purchase.client.PurchaseRequestJdbcRepository;
 import com.example.purchase.domain.DuplicatePurchaseRequest;
 import com.example.purchase.domain.PurchaseRequest;
@@ -17,11 +18,14 @@ import java.util.UUID;
 public class PurchaseRequestRegistrationService {
 
     private final PurchaseRequestJdbcRepository repository;
+    private final PurchaseOrderGateway purchaseOrderGateway;
 
     public PurchaseRequestRegistrationService(
-            PurchaseRequestJdbcRepository repository
+            PurchaseRequestJdbcRepository repository,
+            PurchaseOrderGateway purchaseOrderGateway
     ) {
         this.repository = repository;
+        this.purchaseOrderGateway = purchaseOrderGateway;
     }
 
     @Transactional
@@ -99,6 +103,12 @@ public class PurchaseRequestRegistrationService {
     @PreAuthorize("hasRole('APPROVER')")
     public PurchaseRequest approve(UUID id) {
         PurchaseRequest request = getById(id);
+
+        if (PurchaseRequestStatus.APPROVED.name().equals(request.status())) {
+            return request;
+        }
+
+        purchaseOrderGateway.submit(request.businessKey());
 
         int updated = repository.updateStatus(
                 id,
