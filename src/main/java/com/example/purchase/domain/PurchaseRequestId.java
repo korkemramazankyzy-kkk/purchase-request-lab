@@ -1,6 +1,4 @@
-package com.example.purchase;
-
-import java.util.Objects;
+package com.example.purchase.domain;
 
 /**
  * Идентификатор заявки на покупку.

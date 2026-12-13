@@ -1,0 +1,4 @@
+
+app:
+  jwt:
+    secret: ${CSS_JWT_SECRET}

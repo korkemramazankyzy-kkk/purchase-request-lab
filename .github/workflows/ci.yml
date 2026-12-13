@@ -1,0 +1,43 @@
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: css
+          POSTGRES_USER: css
+          POSTGRES_PASSWORD: css
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U css -d css"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run tests
+        run: mvn -B -ntp verify
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/css
+          SPRING_DATASOURCE_USERNAME: css
+          SPRING_DATASOURCE_PASSWORD: css
